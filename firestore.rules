@@ -1,0 +1,285 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function authEmail() {
+      return request.auth.token.email is string ? request.auth.token.email.lower() : '';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateStr(s) {
+      return s is string && s.size() == 10 && s.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidEmailStr(s) {
+      return s is string && s.size() >= 5 && s.size() <= 254 && s.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Bootstrap account permitted to initialize and update the two-email allowlist in /config/access
+    function isBootstrapAdmin() {
+      return isVerified() && authEmail() == 'sworgokhan.design@gmail.com';
+    }
+
+    function accessConfigExists() {
+      return exists(/databases/$(database)/documents/config/access);
+    }
+
+    function accessConfig() {
+      return get(/databases/$(database)/documents/config/access).data;
+    }
+
+    function isOwner() {
+      return isVerified() && accessConfigExists() && authEmail() == accessConfig().ownerEmail;
+    }
+
+    function isViewer() {
+      return isVerified() && accessConfigExists() && authEmail() == accessConfig().viewerEmail;
+    }
+
+    function isAllowedUser() {
+      return isOwner() || isViewer();
+    }
+
+    // --- Validation Blueprints (called on both create and update) ---
+    function isValidAccessConfig(data) {
+      return isValidEmailStr(data.ownerEmail) &&
+        data.ownerEmail == data.ownerEmail.lower() &&
+        isValidEmailStr(data.viewerEmail) &&
+        data.viewerEmail == data.viewerEmail.lower() &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCycle(data) {
+      return data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        isValidDateStr(data.startDate) &&
+        (!('endDate' in data) || data.endDate == null || isValidDateStr(data.endDate)) &&
+        (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMood(m) {
+      return m in ['calm', 'happy', 'energized', 'tender', 'tired', 'low', 'irritable', 'anxious'];
+    }
+
+    function isValidDailyLog(data) {
+      return data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        isValidDateStr(data.date) &&
+        (!('mood' in data) || data.mood == null || (data.mood is string && data.mood.size() <= 20 && isValidMood(data.mood))) &&
+        (!('energy' in data) || data.energy == null || (data.energy is int && data.energy >= 1 && data.energy <= 5)) &&
+        (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 500)) &&
+        data.waterGlasses is int && data.waterGlasses >= 0 && data.waterGlasses <= 40 &&
+        data.exerciseSessions is int && data.exerciseSessions >= 0 && data.exerciseSessions <= 20 &&
+        data.exerciseMinutes is int && data.exerciseMinutes >= 0 && data.exerciseMinutes <= 600 &&
+        (data.sleepHours is int || data.sleepHours is float) && data.sleepHours >= 0 && data.sleepHours <= 24 &&
+        (!('sleepQuality' in data) || data.sleepQuality == null || (data.sleepQuality is int && data.sleepQuality >= 1 && data.sleepQuality <= 5)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGoals(data) {
+      return data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.waterGlassesGoal is int && data.waterGlassesGoal >= 1 && data.waterGlassesGoal <= 30 &&
+        data.exerciseMinutesGoal is int && data.exerciseMinutesGoal >= 5 && data.exerciseMinutesGoal <= 300 &&
+        (data.sleepHoursGoal is int || data.sleepHoursGoal is float) && data.sleepHoursGoal >= 3 && data.sleepHoursGoal <= 14 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInsight(data) {
+      return data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.source is string && data.source.size() <= 16 && data.source in ['ai', 'baseline'] &&
+        data.predictedCycleLength is int && data.predictedCycleLength >= 21 && data.predictedCycleLength <= 45 &&
+        data.predictedPeriodLength is int && data.predictedPeriodLength >= 2 && data.predictedPeriodLength <= 10 &&
+        isValidDateStr(data.predictedNextPeriodStart) &&
+        isValidDateStr(data.predictedOvulationDate) &&
+        data.summary is string && data.summary.size() <= 1000 &&
+        data.patterns is list && data.patterns.size() <= 6 &&
+        (data.patterns.size() == 0 || (data.patterns[0] is string && data.patterns[0].size() <= 240)) &&
+        data.confidenceNote is string && data.confidenceNote.size() <= 300 &&
+        data.dataCycleCount is int && data.dataCycleCount >= 0 && data.dataCycleCount <= 500 &&
+        data.dataLogCount is int && data.dataLogCount >= 0 && data.dataLogCount <= 5000 &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Private two-email allowlist configuration
+    match /config/{configId} {
+      allow get: if isVerified() && isValidId(configId) && configId == 'access' && (isBootstrapAdmin() || isAllowedUser());
+      allow list: if false;
+      allow create: if isBootstrapAdmin() &&
+        configId == 'access' &&
+        isValidAccessConfig(incoming()) &&
+        incoming().keys().hasAll(['ownerEmail', 'viewerEmail', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerEmail', 'viewerEmail', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isBootstrapAdmin() &&
+        configId == 'access' &&
+        isValidAccessConfig(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['ownerEmail', 'viewerEmail', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Recorded period start/end dates
+    match /cycles/{cycleId} {
+      allow get: if isAllowedUser() && isValidId(cycleId);
+      allow list: if isAllowedUser() && existing().startDate >= '1900-01-01';
+      allow create: if isOwner() &&
+        isValidId(cycleId) &&
+        isValidCycle(incoming()) &&
+        incoming().keys().hasAll(['ownerUid', 'startDate', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerUid', 'startDate', 'endDate', 'note', 'createdAt', 'updatedAt']) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner() &&
+        isValidId(cycleId) &&
+        isValidCycle(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['startDate', 'endDate', 'note', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(cycleId);
+    }
+
+    // 3. Daily wellness logs (keyed by YYYY-MM-DD)
+    match /dailyLogs/{dateId} {
+      allow get: if isAllowedUser() && isValidDateStr(dateId);
+      allow list: if isAllowedUser() && existing().date >= '1900-01-01';
+      allow create: if isOwner() &&
+        isValidDateStr(dateId) &&
+        isValidDailyLog(incoming()) &&
+        incoming().date == dateId &&
+        incoming().keys().hasAll(['ownerUid', 'date', 'waterGlasses', 'exerciseSessions', 'exerciseMinutes', 'sleepHours', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerUid', 'date', 'mood', 'energy', 'note', 'waterGlasses', 'exerciseSessions', 'exerciseMinutes', 'sleepHours', 'sleepQuality', 'createdAt', 'updatedAt']) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner() &&
+        isValidDateStr(dateId) &&
+        isValidDailyLog(incoming()) &&
+        incoming().date == existing().date &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['mood', 'energy', 'note', 'waterGlasses', 'exerciseSessions', 'exerciseMinutes', 'sleepHours', 'sleepQuality', 'updatedAt']);
+      allow delete: if isOwner() && isValidDateStr(dateId);
+    }
+
+    // 4. Daily goals singleton
+    match /goals/{goalId} {
+      allow get: if isAllowedUser() && isValidId(goalId) && goalId == 'daily';
+      allow list: if false;
+      allow create: if isOwner() &&
+        goalId == 'daily' &&
+        isValidGoals(incoming()) &&
+        incoming().keys().hasAll(['ownerUid', 'waterGlassesGoal', 'exerciseMinutesGoal', 'sleepHoursGoal', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerUid', 'waterGlassesGoal', 'exerciseMinutesGoal', 'sleepHoursGoal', 'updatedAt']) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner() &&
+        goalId == 'daily' &&
+        isValidGoals(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['waterGlassesGoal', 'exerciseMinutesGoal', 'sleepHoursGoal', 'updatedAt']);
+      allow delete: if isOwner() && goalId == 'daily';
+    }
+
+    // 5. Anonymized AI/baseline cycle insight cache
+    match /insights/{insightId} {
+      allow get: if isAllowedUser() && isValidId(insightId) && insightId == 'latest';
+      allow list: if false;
+      allow create: if isOwner() &&
+        insightId == 'latest' &&
+        isValidInsight(incoming()) &&
+        incoming().keys().hasAll([
+          'ownerUid',
+          'source',
+          'predictedCycleLength',
+          'predictedPeriodLength',
+          'predictedNextPeriodStart',
+          'predictedOvulationDate',
+          'summary',
+          'patterns',
+          'confidenceNote',
+          'dataCycleCount',
+          'dataLogCount',
+          'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerUid',
+          'source',
+          'predictedCycleLength',
+          'predictedPeriodLength',
+          'predictedNextPeriodStart',
+          'predictedOvulationDate',
+          'summary',
+          'patterns',
+          'confidenceNote',
+          'dataCycleCount',
+          'dataLogCount',
+          'updatedAt'
+        ]) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner() &&
+        insightId == 'latest' &&
+        isValidInsight(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'source',
+          'predictedCycleLength',
+          'predictedPeriodLength',
+          'predictedNextPeriodStart',
+          'predictedOvulationDate',
+          'summary',
+          'patterns',
+          'confidenceNote',
+          'dataCycleCount',
+          'dataLogCount',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner() && insightId == 'latest';
+    }
+  }
+}

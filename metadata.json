@@ -1,0 +1,6 @@
+{
+  "name": "Petal",
+  "description": "A private, soft pink daily wellness and cycle tracker with AI pattern insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

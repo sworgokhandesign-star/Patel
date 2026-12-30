@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "AccessConfig": {
+      "title": "AccessConfig",
+      "description": "Strict two-email allowlist controlling owner (editor) and viewer (read-only) access.",
+      "type": "object",
+      "properties": {
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase verified Google email with full read/write/delete access.",
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "viewerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase verified Google email with read-only access.",
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when access config was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when access config was last updated."
+        }
+      },
+      "required": ["ownerEmail", "viewerEmail", "createdAt", "updatedAt"]
+    },
+    "CycleEntry": {
+      "title": "CycleEntry",
+      "description": "A recorded menstrual period start and optional end date.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator/owner.",
+          "maxLength": 128
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Period start date in YYYY-MM-DD format.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Optional period end date in YYYY-MM-DD format (or null if ongoing).",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional private note (never sent to AI).",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerUid", "startDate", "createdAt", "updatedAt"]
+    },
+    "DailyLog": {
+      "title": "DailyLog",
+      "description": "Daily wellness check-in covering mood, energy, water, exercise, sleep, and optional note.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator/owner.",
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "description": "Log date in YYYY-MM-DD format matching document ID.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["calm", "happy", "energized", "tender", "tired", "low", "irritable", "anxious"],
+          "description": "Optional daily mood key.",
+          "maxLength": 20
+        },
+        "energy": {
+          "type": "integer",
+          "description": "Optional energy rating from 1 to 5."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional private note (never sent to AI).",
+          "maxLength": 500
+        },
+        "waterGlasses": {
+          "type": "integer",
+          "description": "Glasses of water consumed (0 to 40)."
+        },
+        "exerciseSessions": {
+          "type": "integer",
+          "description": "Exercise sessions completed (0 to 20)."
+        },
+        "exerciseMinutes": {
+          "type": "integer",
+          "description": "Total exercise minutes (0 to 600)."
+        },
+        "sleepHours": {
+          "type": "number",
+          "description": "Total hours slept (0 to 24)."
+        },
+        "sleepQuality": {
+          "type": "integer",
+          "description": "Optional sleep quality rating from 1 to 5."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerUid", "date", "waterGlasses", "exerciseSessions", "exerciseMinutes", "sleepHours", "createdAt", "updatedAt"]
+    },
+    "DailyGoals": {
+      "title": "DailyGoals",
+      "description": "Customizable daily targets shown as progress rings.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator/owner.",
+          "maxLength": 128
+        },
+        "waterGlassesGoal": {
+          "type": "integer",
+          "description": "Target water glasses per day (1 to 30)."
+        },
+        "exerciseMinutesGoal": {
+          "type": "integer",
+          "description": "Target exercise minutes per day (5 to 300)."
+        },
+        "sleepHoursGoal": {
+          "type": "number",
+          "description": "Target hours of sleep per night (3 to 14)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerUid", "waterGlassesGoal", "exerciseMinutesGoal", "sleepHoursGoal", "updatedAt"]
+    },
+    "CycleInsight": {
+      "title": "CycleInsight",
+      "description": "Anonymized cycle prediction refinement and personal pattern summary.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator/owner.",
+          "maxLength": 128
+        },
+        "source": {
+          "type": "string",
+          "enum": ["ai", "baseline"],
+          "description": "Whether insight was generated by Gemini AI or baseline cycle math.",
+          "maxLength": 16
+        },
+        "predictedCycleLength": {
+          "type": "integer",
+          "description": "Estimated average cycle length in days (21 to 45)."
+        },
+        "predictedPeriodLength": {
+          "type": "integer",
+          "description": "Estimated average period duration in days (2 to 10)."
+        },
+        "predictedNextPeriodStart": {
+          "type": "string",
+          "description": "Estimated next period start date in YYYY-MM-DD format.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "predictedOvulationDate": {
+          "type": "string",
+          "description": "Estimated ovulation date in YYYY-MM-DD format.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "summary": {
+          "type": "string",
+          "description": "Gentle summary describing personal patterns.",
+          "maxLength": 1000
+        },
+        "patterns": {
+          "type": "array",
+          "description": "Up to 6 short pattern observations."
+        },
+        "confidenceNote": {
+          "type": "string",
+          "description": "Note on data sufficiency and estimate disclaimer.",
+          "maxLength": 300
+        },
+        "dataCycleCount": {
+          "type": "integer",
+          "description": "Number of cycles included in this calculation."
+        },
+        "dataLogCount": {
+          "type": "integer",
+          "description": "Number of daily logs included in this calculation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "source",
+        "predictedCycleLength",
+        "predictedPeriodLength",
+        "predictedNextPeriodStart",
+        "predictedOvulationDate",
+        "summary",
+        "patterns",
+        "confidenceNote",
+        "dataCycleCount",
+        "dataLogCount",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/config/access": {
+      "schema": { "$ref": "AccessConfig" },
+      "description": "Private two-email allowlist governing owner (read/write/delete) and viewer (read-only) roles."
+    },
+    "/cycles/{cycleId}": {
+      "schema": { "$ref": "CycleEntry" },
+      "description": "Recorded menstrual cycle start and end dates."
+    },
+    "/dailyLogs/{dateId}": {
+      "schema": { "$ref": "DailyLog" },
+      "description": "Daily mood, energy, water, exercise, sleep, and optional private note entries keyed by YYYY-MM-DD."
+    },
+    "/goals/daily": {
+      "schema": { "$ref": "DailyGoals" },
+      "description": "Daily water, exercise, and sleep targets."
+    },
+    "/insights/latest": {
+      "schema": { "$ref": "CycleInsight" },
+      "description": "Cached anonymized cycle analysis and pattern summary."
+    }
+  }
+}
