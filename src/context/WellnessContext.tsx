@@ -85,7 +85,7 @@ function sanitizeFloat(v: number, min: number, max: number): number {
 }
 
 export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, authReady, accessReady, role, canEdit } = useAuth();
+  const { user, authReady, role, canEdit } = useAuth();
   const isAllowed = role === 'owner' || role === 'viewer';
   const uid = user?.uid ?? '';
 
@@ -102,7 +102,7 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authReady || !accessReady || !isAllowed || !uid) {
+    if (!authReady || !isAllowed || !uid) {
       setCycles([]);
       setLogsByDate({});
       setGoalsDoc(null);
@@ -188,7 +188,7 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       unsubGoals();
       unsubInsight();
     };
-  }, [authReady, accessReady, isAllowed, uid]);
+  }, [authReady, isAllowed, uid]);
 
   const dataReady = cyclesLoaded && logsLoaded && goalsLoaded && insightLoaded;
   const goals = goalsDoc ?? DEFAULT_GOALS;

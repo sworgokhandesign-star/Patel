@@ -1,37 +1,5 @@
 {
   "entities": {
-    "AccessConfig": {
-      "title": "AccessConfig",
-      "description": "Strict two-email allowlist controlling owner (editor) and viewer (read-only) access.",
-      "type": "object",
-      "properties": {
-        "ownerEmail": {
-          "type": "string",
-          "format": "email",
-          "description": "Lowercase verified Google email with full read/write/delete access.",
-          "maxLength": 254,
-          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
-        },
-        "viewerEmail": {
-          "type": "string",
-          "format": "email",
-          "description": "Lowercase verified Google email with read-only access.",
-          "maxLength": 254,
-          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when access config was created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when access config was last updated."
-        }
-      },
-      "required": ["ownerEmail", "viewerEmail", "createdAt", "updatedAt"]
-    },
     "CycleEntry": {
       "title": "CycleEntry",
       "description": "A recorded menstrual period start and optional end date.",
@@ -247,10 +215,6 @@
     }
   },
   "firestore": {
-    "/config/access": {
-      "schema": { "$ref": "AccessConfig" },
-      "description": "Private two-email allowlist governing owner (read/write/delete) and viewer (read-only) roles."
-    },
     "/cycles/{cycleId}": {
       "schema": { "$ref": "CycleEntry" },
       "description": "Recorded menstrual cycle start and end dates."

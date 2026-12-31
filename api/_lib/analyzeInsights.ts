@@ -75,16 +75,6 @@ function getFirebaseProjectId(): string {
     : '';
 }
 
-function getFirebaseDatabaseId(): string {
-  const fromEnv = (process.env.FIREBASE_DATABASE_ID || '').trim();
-  if (fromEnv) return fromEnv;
-  const cfg = readAppletFirebaseConfig();
-  return typeof cfg.firestoreDatabaseId === 'string' &&
-    cfg.firestoreDatabaseId !== 'remixed-firestore-database-id'
-    ? cfg.firestoreDatabaseId.trim()
-    : '(default)';
-}
-
 function getAdminApp(projectId: string): App | null {
   if (!projectId) return null;
   return getApps().length ? getApp() : initializeApp({ projectId });
@@ -145,50 +135,20 @@ async function readJsonBody(req: ApiRequestLike): Promise<Record<string, unknown
   return {};
 }
 
-function getConfiguredAllowedEmails(): string[] {
-  const emails = [process.env.ALLOWED_OWNER_EMAIL, process.env.ALLOWED_VIEWER_EMAIL]
-    .map((e) => (typeof e === 'string' ? e.trim().toLowerCase() : ''))
-    .filter((e) => e.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
-  return Array.from(new Set(emails));
+const DEFAULT_OWNER_EMAIL = 'ferdousij861@gmail.com';
+const DEFAULT_VIEWER_EMAIL = 'sworgokhan.design@gmail.com';
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function getAllowedEmails(): string[] {
+  const ownerEnv = (process.env.ALLOWED_OWNER_EMAIL || '').trim().toLowerCase();
+  const viewerEnv = (process.env.ALLOWED_VIEWER_EMAIL || '').trim().toLowerCase();
+  const owner = EMAIL_PATTERN.test(ownerEnv) ? ownerEnv : DEFAULT_OWNER_EMAIL;
+  const viewer = EMAIL_PATTERN.test(viewerEnv) ? viewerEnv : DEFAULT_VIEWER_EMAIL;
+  return Array.from(new Set([owner, viewer]));
 }
 
-async function isEmailAuthorized(
-  callerEmail: string,
-  idToken: string,
-  projectId: string,
-  databaseId: string
-): Promise<boolean> {
-  // Primary check: explicit server-side allowlist from Vercel/server environment variables
-  const configured = getConfiguredAllowedEmails();
-  if (configured.length > 0) {
-    return configured.includes(callerEmail);
-  }
-
-  // Fallback check (zero IAM required): read /config/access via Firestore REST
-  // using the caller's own verified ID token so firestore.rules enforces access directly.
-  try {
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-      projectId
-    )}/databases/${encodeURIComponent(databaseId)}/documents/config/access`;
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-      },
-    });
-    if (!response.ok) return false;
-    const docData = (await response.json()) as {
-      fields?: {
-        ownerEmail?: { stringValue?: string };
-        viewerEmail?: { stringValue?: string };
-      };
-    };
-    const ownerEmail = docData.fields?.ownerEmail?.stringValue?.trim().toLowerCase() ?? '';
-    const viewerEmail = docData.fields?.viewerEmail?.stringValue?.trim().toLowerCase() ?? '';
-    return callerEmail === ownerEmail || callerEmail === viewerEmail;
-  } catch {
-    return false;
-  }
+function isEmailAuthorized(callerEmail: string): boolean {
+  return getAllowedEmails().includes(callerEmail);
 }
 
 export async function handleAnalyzeInsights(
@@ -210,7 +170,6 @@ export async function handleAnalyzeInsights(
     }
 
     const projectId = getFirebaseProjectId();
-    const databaseId = getFirebaseDatabaseId();
     const adminApp = getAdminApp(projectId);
     if (!adminApp) {
       res.status(503).json({ error: 'Authentication service is not configured.' });
@@ -237,8 +196,7 @@ export async function handleAnalyzeInsights(
     }
 
     // 2. Enforce strict two-email allowlist
-    const allowed = await isEmailAuthorized(callerEmail, idToken, projectId, databaseId);
-    if (!allowed) {
+    if (!isEmailAuthorized(callerEmail)) {
       res.status(403).json({ error: 'This account is not authorized to access Petal.' });
       return;
     }

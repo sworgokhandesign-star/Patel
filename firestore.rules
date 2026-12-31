@@ -29,10 +29,6 @@ service cloud.firestore {
       return s is string && s.size() == 10 && s.matches('^\\d{4}-\\d{2}-\\d{2}$');
     }
 
-    function isValidEmailStr(s) {
-      return s is string && s.size() >= 5 && s.size() <= 254 && s.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
-    }
-
     function incoming() {
       return request.resource.data;
     }
@@ -41,25 +37,13 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // Bootstrap account permitted to initialize and update the two-email allowlist in /config/access
-    function isBootstrapAdmin() {
-      return isVerified() && authEmail() == 'sworgokhan.design@gmail.com';
-    }
-
-    function accessConfigExists() {
-      return exists(/databases/$(database)/documents/config/access);
-    }
-
-    function accessConfig() {
-      return get(/databases/$(database)/documents/config/access).data;
-    }
-
+    // Hardcoded verified two-email allowlist
     function isOwner() {
-      return isVerified() && accessConfigExists() && authEmail() == accessConfig().ownerEmail;
+      return isVerified() && authEmail() == 'ferdousij861@gmail.com';
     }
 
     function isViewer() {
-      return isVerified() && accessConfigExists() && authEmail() == accessConfig().viewerEmail;
+      return isVerified() && authEmail() == 'sworgokhan.design@gmail.com';
     }
 
     function isAllowedUser() {
@@ -67,15 +51,6 @@ service cloud.firestore {
     }
 
     // --- Validation Blueprints (called on both create and update) ---
-    function isValidAccessConfig(data) {
-      return isValidEmailStr(data.ownerEmail) &&
-        data.ownerEmail == data.ownerEmail.lower() &&
-        isValidEmailStr(data.viewerEmail) &&
-        data.viewerEmail == data.viewerEmail.lower() &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
     function isValidCycle(data) {
       return data.ownerUid is string &&
         data.ownerUid.size() >= 1 &&
@@ -138,24 +113,9 @@ service cloud.firestore {
 
     // --- Collection Rules ---
 
-    // 1. Private two-email allowlist configuration
+    // 1. /config/access is permanently locked — no account may read, create, update, or delete it
     match /config/{configId} {
-      allow get: if isVerified() && isValidId(configId) && configId == 'access' && (isBootstrapAdmin() || isAllowedUser());
-      allow list: if false;
-      allow create: if isBootstrapAdmin() &&
-        configId == 'access' &&
-        isValidAccessConfig(incoming()) &&
-        incoming().keys().hasAll(['ownerEmail', 'viewerEmail', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['ownerEmail', 'viewerEmail', 'createdAt', 'updatedAt']) &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isBootstrapAdmin() &&
-        configId == 'access' &&
-        isValidAccessConfig(incoming()) &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['ownerEmail', 'viewerEmail', 'updatedAt']);
-      allow delete: if false;
+      allow read, write: if false;
     }
 
     // 2. Recorded period start/end dates

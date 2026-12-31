@@ -12,14 +12,7 @@ export type MoodKey =
 
 export type AppTab = 'today' | 'calendar' | 'dashboard' | 'settings';
 
-export type UserRole = 'owner' | 'viewer' | 'unauthorized' | 'setup_needed';
-
-export interface AccessConfig {
-  ownerEmail: string;
-  viewerEmail: string;
-  createdAt?: unknown;
-  updatedAt?: unknown;
-}
+export type UserRole = 'owner' | 'viewer' | 'unauthorized';
 
 export interface CycleEntry {
   id: string;
